@@ -24,11 +24,12 @@ infrastructure underneath them is replaced with Google Cloud-native tooling.
 
 A Claude Code-native orchestration pipeline using:
 - **Google Cloud Storage** as the shared handoff layer between agents
-- **Vertex AI** (already proven) for all model calls
+- **Vertex AI** (already proven) for all model calls and embeddings
 - **MCP server** as the delivery layer — pushes Neptune output to downstream tools
-- **AUG shared memory** as the intelligence layer between Nemo and Neptune
+- **RAG shared memory** as the intelligence layer across all three agents
 
 No Express server. No Postgres. No Docker. No n8n. No open-source middleware.
+No vector database service — the RAG store is a GCS file backed by Vertex AI embeddings.
 
 ---
 
@@ -54,7 +55,7 @@ fleet-v2/
 │   ├── payload.js     ← all payload utility functions (from server.js)
 │   └── mcp.js         ← MCP server (Phase 2)
 ├── memory/
-│   └── aug.js         ← AUG shared memory layer (Phase 3)
+│   └── rag.js         ← RAG shared memory layer (live — activates on first run)
 └── output/            ← local mirror of GCS output for review
 ```
 
@@ -79,9 +80,10 @@ Do not add to them without explicit instruction.
 6. `agents/neptune.js` — synthesis, reads nemo_output, writes neptune_output.json
 7. `run.js` — orchestrator, runs ahab → nemo → neptune in sequence
 8. `utils/mcp.js` — MCP delivery server (Phase 2, after pipeline confirmed)
-9. `memory/aug.js` — AUG shared memory (Phase 3, after MCP confirmed)
+9. `memory/rag.js` — RAG shared memory (BUILT — wired into all three agents, activates on first run)
 
-Do not start Phase 2 or Phase 3 until Phase 1 produces 50 clean leads.
+Do not start Phase 2 until Phase 1 produces 50 clean leads.
+Phase 3 (RAG) is already built and requires no gate — it starts accumulating on run 1.
 
 ---
 
@@ -89,7 +91,8 @@ Do not start Phase 2 or Phase 3 until Phase 1 produces 50 clean leads.
 
 **Phase 1:** 50 leads in neptune_output.json with Outreach_Bite populated.
 **Phase 2:** MCP server running, Neptune output piped to at least one downstream tool.
-**Phase 3:** AUG memory layer active, Neptune referencing cross-lead patterns in Bites.
+**Phase 3:** RAG store accumulating across runs. Neptune Bites vary structurally across leads.
+            Store compounds — do not delete rag_store.json between runs.
 
 ---
 

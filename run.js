@@ -3,6 +3,7 @@
 // Usage: node run.js "campaign message"
 
 import 'dotenv/config';
+import { randomUUID } from 'crypto';
 import { runAhab }    from './agents/ahab.js';
 import { runNemo }    from './agents/nemo.js';
 import { runNeptune } from './agents/neptune.js';
@@ -28,14 +29,19 @@ async function main() {
     process.exit(1);
   }
 
+  // One run ID ties all three agents together in the RAG store.
+  // Entries from this run are excluded from their own queries (no self-reference).
+  const runId = randomUUID();
+
   console.log('\n══════════════════════════════════════');
   console.log('  FLEET ENGINE V2 — pipeline starting');
   console.log(`  Project: ${project}`);
   console.log(`  Bucket:  gs://${bucket}`);
+  console.log(`  Run ID:  ${runId}`);
   console.log('══════════════════════════════════════');
 
   // ── Ahab ─────────────────────────────────────────────────────────────────
-  const ahabOutput = await runAhab(campaign);
+  const ahabOutput = await runAhab(campaign, runId);
   await gate(bucket, 'ahab_output.json');
 
   const catchCount = ahabOutput?.Catch?.length ?? 0;
@@ -45,7 +51,7 @@ async function main() {
   }
 
   // ── Nemo ──────────────────────────────────────────────────────────────────
-  const { active, shipwrecked } = await runNemo(ahabOutput);
+  const { active, shipwrecked } = await runNemo(ahabOutput, runId);
   await gate(bucket, 'nemo_output.json');
   await gate(bucket, 'shipwrecked.json');
 
@@ -55,7 +61,7 @@ async function main() {
   }
 
   // ── Neptune ───────────────────────────────────────────────────────────────
-  const finished = await runNeptune(active);
+  const finished = await runNeptune(active, runId);
   await gate(bucket, 'neptune_output.json');
 
   // ── Summary ───────────────────────────────────────────────────────────────

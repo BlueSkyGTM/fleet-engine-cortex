@@ -26,7 +26,7 @@ Target: 50 clean leads in neptune_output.json
 |---|---|---|---|
 | 1 | GCS Pipeline | Not Started | 50 leads in neptune_output.json |
 | 2 | MCP Delivery | Blocked on Phase 1 | MCP pushing to 1 downstream tool |
-| 3 | AUG Memory | Blocked on Phase 2 | Neptune referencing cross-lead patterns |
+| 3 | RAG Memory | Built — activates on first run | Neptune Bites vary structurally across leads |
 
 ---
 
@@ -36,7 +36,7 @@ Target: 50 clean leads in neptune_output.json
 |---|---|---|
 | GCP Project | Unknown | Confirm project ID in .env |
 | GCS Bucket | Not Created | Create before first run |
-| Vertex AI API | Enabled (V1 confirmed) | No action needed |
+| Vertex AI API | Enabled (V1 confirmed) | Covers both generateContent and text-embedding-004 |
 | ADC Auth | Unknown | Run: gcloud auth application-default login |
 | Node dependencies | Not Installed | Run: npm install |
 | GitHub Remote | Connected | https://github.com/BlueSkyGTM/agentic-gtm-mcp |
@@ -51,6 +51,7 @@ Target: 50 clean leads in neptune_output.json
 | nemo_output.json | Not Generated | — | — |
 | shipwrecked.json | Not Generated | — | — |
 | neptune_output.json | Not Generated | — | — |
+| rag_store.json | Not Generated | 0 entries | Created on first run. Do not delete between runs — this is the compounding corpus. |
 
 ---
 
@@ -102,13 +103,20 @@ Not started. When Phase 1 gate is met, update this section with:
 
 ---
 
-## AUG Memory State (Phase 3)
+## RAG Memory State (Phase 3)
 
-Not started. When Phase 2 gate is met, update this section with:
-- Memory schema in use
-- Run IDs tracked
-- Pattern notes format
-- Firestore collection name (if persistent)
+Built and wired. Activates automatically on first pipeline run.
+Store file: `gs://{GCS_BUCKET}/rag_store.json` (also mirrored to `output/rag_store.json`)
+
+| Stat | Value |
+|---|---|
+| Store entries | 0 (not yet run) |
+| Embedding model | text-embedding-004 (768 dimensions) |
+| Entry types | discovery, enrichment, bite |
+| Retrieval | cosine similarity, top-K |
+| Run isolation | entries excluded from their own run's queries |
+
+Update entry count after each run. The store compounds — do not delete it between runs.
 
 ---
 

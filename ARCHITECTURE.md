@@ -6,32 +6,35 @@
 Campaign Message (CLI input)
         │
         ▼
-   ┌─────────┐
+   ┌─────────┐  ◄── RAG query: prior discoveries → dedup supplement
    │  AHAB   │  gemini-2.5-flash + Vertex AI Grounding
    │ Hunter  │  Executes 5+ search queries, filters aggregators,
    └─────────┘  extracts raw company signals
+        │   └──► RAG write: bulk-upserts Catch as 'discovery' entries
         │
         │  ahab_output.json → GCS bucket
         ▼
-   ┌─────────┐
+   ┌─────────┐  ◄── RAG query: similar enrichments → friction calibration
    │  NEMO   │  gemini-2.5-pro + Vertex AI Grounding
    │ Analyst │  Single-lead diagnostic enrichment, friction typing,
    └─────────┘  contact recon, CATALYST_STALE shipwreck logic
+        │   └──► RAG write: upserts each ACTIVE enrichment as 'enrichment' entry
         │
         │  nemo_output.json → GCS bucket
         │  shipwrecked.json → GCS bucket
         ▼
-   ┌──────────────────────────┐
-   │  AUG MEMORY LAYER        │  Phase 3
-   │  Cross-lead patterns     │  Neptune reads pattern context
-   │  Friction signal summary │  before synthesizing each Bite
-   └──────────────────────────┘
+   ┌──────────────────────────────────────┐
+   │  RAG STORE  (rag_store.json on GCS)  │  Live across all runs
+   │  Embedding model: text-embedding-004 │  Grows smarter every session
+   │  Retrieval: cosine similarity top-K  │  All three agents read + write
+   └──────────────────────────────────────┘
         │
         ▼
-   ┌─────────┐
+   ┌─────────┐  ◄── RAG query: similar Bites → Neptune varies output
    │ NEPTUNE │  gemini-2.5-pro, responseSchema enforced
    │ Engine  │  Schwartz-style Outreach Bite synthesis,
    └─────────┘  contact frame routing, funding signal handling
+        │   └──► RAG write: upserts each finished Bite as 'bite' entry
         │
         │  neptune_output.json → GCS bucket
         ▼
@@ -68,29 +71,39 @@ Tools to expose:
 
 Success gate: At least one downstream tool receiving Neptune output without manual file handling.
 
-### Phase 3 — AUG Shared Memory
-AUG memory layer gives Neptune cross-lead pattern context within a run.
+### Phase 3 — RAG Shared Memory
+All three agents are RAG agents. They query a shared vector store before running
+and write their results back after. The store lives in GCS as `rag_store.json`
+and persists across sessions — it compounds with every pipeline run.
 
-Memory schema:
+Entry types:
+- `discovery`  — written by Ahab after each Catch. Read by Ahab to avoid re-harvesting.
+- `enrichment` — written by Nemo after each ACTIVE lead. Read by Nemo for friction calibration.
+- `bite`       — written by Neptune after each Bite. Read by Neptune to vary output.
+
+Each entry:
 ```json
 {
-  "run_id": "string",
-  "friction_summary": {
-    "API Stutter": 0,
-    "Scale Friction": 0,
-    "Manual Data Debt": 0,
-    "Displacement Signal": 0
-  },
-  "funding_signals_seen": ["string"],
-  "contact_titles_seen": ["string"],
-  "pattern_notes": "string"
+  "id":        "uuid",
+  "type":      "discovery | enrichment | bite",
+  "run_id":    "string",
+  "timestamp": "ISO string",
+  "text":      "string — the text that was embedded",
+  "embedding": [768 floats — text-embedding-004],
+  "metadata":  { "...type-specific fields..." }
 }
 ```
 
-Neptune reads pattern_notes before synthesizing each Bite. AUG updates after each
-Neptune call. Cross-lead observations become available to subsequent Bites in the same run.
+Retrieval: cosine similarity against query embedding, top-K returned.
+Entries from the current run are excluded from their own queries (no self-reference).
 
-Success gate: Neptune Bites reference patterns across leads in the same run without
+**Why it compounds:**
+- Run 1: Store has ~30–60 entries. Agents have thin context.
+- Run 5: Store has 150–300 entries. Neptune actively varies Bites. Nemo calibrates consistently.
+- Run 10+: Store is a real corpus. Every Bite is novel. Every friction type is pattern-matched against
+  hundreds of prior observations.
+
+Success gate: Neptune Bites differ structurally across leads in the same run without
 being explicitly prompted to do so.
 
 ---
@@ -104,7 +117,7 @@ being explicitly prompted to do so.
 | Cloud Storage | Agent handoff layer | 1 |
 | Secret Manager | Environment variables | 1 |
 | Cloud Run (optional) | MCP server hosting | 2 |
-| Firestore (optional) | AUG persistent memory across runs | 3 |
+| Vertex AI text-embedding-004 | RAG store embeddings | 3 |
 
 ---
 
