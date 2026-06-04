@@ -1,85 +1,94 @@
-# CONTEXT.md — Why This Exists
+# CONTEXT.md — Fleet Engine V2
 
-## The Original Build
+## What This Is
 
-The Fleet Engine V1 was a single-file Node.js orchestrator (`server.js`) managing three
-specialized AI agents — Ahab (discovery), Nemo (enrichment), and Neptune (synthesis) —
-over a self-hosted stack of Postgres, n8n, and Docker on a GCP VM.
+A cloud-native GTM enrichment pipeline. Three sequential AI agents — Ahab, Nemo, Neptune —
+running over Google Cloud Storage handoffs and Vertex AI model calls.
 
-The pipeline was stress-tested to 1,500 enrichment cycles. It produced 500+ actionable
-leads and resolved 18 documented failure modes across scraping, routing, parsing, and
-output QA. The architecture log is the forensic record of that process.
-
-**The agents worked. The infrastructure didn't.**
+The build is complete. This file exists so Claude Code understands the system
+before touching anything.
 
 ---
 
-## What Failed and Why
+## The Three Agents
 
-Every failure in V1 was environmental, not architectural. The root cause was using three
-layers of open-source middleware — Postgres, n8n, Docker — as a "shared space" when no
-genuine shared space existed between them. Each layer had its own interpretation of
-requests, its own configuration surface, and its own failure modes.
+**Ahab** — Discovery. Runs Vertex AI Grounding (Gemini 2.5 Flash) with 5+ search queries.
+Produces a `Catch` array of raw company leads. Writes `ahab_output.json` to GCS.
 
-Documented failure patterns from the V1 changelog:
+**Nemo** — Enrichment. Reads Ahab's output. Runs one Pro call per lead (Gemini 2.5 Pro + Grounding).
+Classifies friction type, verifies the direct URL, identifies a contact, applies CATALYST_STALE
+logic. Splits output into `nemo_output.json` (active) and `shipwrecked.json` (failed).
 
-- Docker environmental variable conflicts between restarts
-- n8n workflow interpreter disagreements on payload shape
-- Postgres connection pool exhaustion under concurrent agent load
-- Single-file orchestration forcing all agent state through one HTTP server
-- No clean handoff layer — agents communicated through database reads, not structured handoffs
-
-The pipeline could not repeat its 1,500-cycle benchmark sustainably. Every production
-run introduced a new environmental variable, a new Docker conflict, or a new n8n
-interpretation error. The execution environment was the failure domain.
+**Neptune** — Synthesis. Reads Nemo's active leads. Runs one Pro call per lead (Gemini 2.5 Pro,
+responseSchema enforced). Produces a Schwartz-style `Outreach_Bite` for each lead.
+Writes `neptune_output.json` to GCS.
 
 ---
 
-## The Diagnosis
+## How Agents Hand Off
 
-The V1 architecture invented a shared space through Postgres queries and n8n workflows
-instead of using a real one. The agents were designed for sequential handoff but were
-forced to communicate through polling, status fields, and middleware interpretation layers.
+GCS is the shared space. There is no polling, no middleware, no status fields.
 
-The solution is not a better Postgres setup or a more stable Docker configuration.
-The solution is eliminating the execution environment as a failure domain entirely.
+```
+Ahab  → writes ahab_output.json  → GCS
+Nemo  → reads  ahab_output.json  ← GCS
+Nemo  → writes nemo_output.json  → GCS
+Neptune → reads nemo_output.json ← GCS
+Neptune → writes neptune_output.json → GCS
+```
 
----
-
-## What V2 Does Differently
-
-**Shared space:** Google Cloud Storage bucket. Ahab writes a file. Nemo reads it.
-Neptune reads the enriched file. No polling. No status fields. No middleware.
-
-**Orchestration:** Claude Code runs the agents in sequence. No Express server.
-No custom HTTP routing. The orchestrator is the entry point.
-
-**Delivery:** MCP server pushes Neptune output to downstream tools directly.
-No manual file handling for review or CRM handoff.
-
-**Memory:** AUG shared memory gives Neptune cross-lead pattern context.
-No stateless synthesis — Neptune knows what it's seen in the current run.
-
-**Model calls:** Vertex AI Grounding, unchanged from V1. Already proven.
-Gemini 2.5 Flash for Ahab (speed), Gemini 2.5 Pro for Nemo and Neptune (depth).
+`run.js` orchestrates the sequence. After each stage it calls `gate()` to confirm
+the expected file landed in GCS before proceeding. If it didn't, the pipeline throws.
 
 ---
 
-## What Is Preserved From V1
+## What MCP Is For
 
-- All three agent system prompts, verbatim
-- All payload utility functions (extractFrictionType, normalizeNemoPayload,
-  sanitizeDirectUrl, stripCitations, extractFundingSignal)
-- The Forensic Dictionary (API Stutter, Scale Friction, Manual Data Debt, Displacement Signal)
-- The CATALYST_STALE shipwreck logic
-- The output contract shape
-- The 50-lead proof-of-concept threshold before scaling
+MCP is **not** used for inter-agent handoffs. GCS handles that.
+
+MCP is the **downstream delivery layer** (Phase 2). After Neptune writes its output,
+the MCP server reads `neptune_output.json` and exposes tools for pushing leads to
+Clay, HubSpot, or Google Sheets without manual file handling.
+
+`utils/mcp.js` is a stub. Do not implement it until 50 leads clear the full pipeline.
 
 ---
 
-## What This Repo Is Not
+## What RAG Is For
 
-This is not a hardened production system. It is a proof-of-concept rebuild designed to
-confirm that the agent logic scales when the execution environment is no longer the
-failure domain. 50 clean leads through the full pipeline is the threshold. If it hits
-50, it scales.
+A shared vector store (`rag_store.json` on GCS) that compounds across runs.
+
+- Ahab queries it before discovery to exclude companies already in the pipeline
+- Nemo queries it before enrichment to calibrate friction classification
+- Neptune queries it before synthesis to vary Outreach Bite structure
+
+All RAG calls are wrapped in try/catch and non-fatal. For Phase 1 runs, use `SKIP_RAG=true`.
+The store starts empty — it only becomes useful after 5+ runs.
+
+---
+
+## Why V1 Failed
+
+V1 ran on Postgres + n8n + Docker on a GCP VM. Every failure was environmental:
+Docker variable conflicts, n8n payload interpretation errors, Postgres connection exhaustion.
+The agents worked across 1,500 cycles. The infrastructure didn't.
+
+V2 eliminates the execution environment as a failure domain. GCS is the only shared state.
+Claude Code is the only orchestrator. Vertex AI is the only model layer.
+
+---
+
+## Source of Truth Hierarchy
+
+1. `run.js` — what actually runs
+2. `agents/` — what the agents do
+3. `utils/` — how infrastructure calls are made
+4. `STATE.md` — current pipeline state and run history
+5. This file — context only, not authoritative on behavior
+
+---
+
+## GCS Bucket Naming Convention
+
+Use `fleet-engine-v2-[project-id]` as the bucket name (globally unique, us-central1).
+Example: if project is `my-project-123`, bucket is `fleet-engine-v2-my-project-123`.

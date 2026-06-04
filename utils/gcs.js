@@ -17,6 +17,12 @@ const OUTPUT_DIR = './output';
 export async function writeJSON(bucket, filename, data) {
   const serialized = JSON.stringify(data, null, 2);
 
+  if (process.env.DRY_RUN === 'true') {
+    console.log(`[gcs] 🧪 DRY_RUN — skipped write: ${filename}`);
+    await _mirror(filename, serialized);
+    return;
+  }
+
   await storage.bucket(bucket).file(filename).save(serialized, {
     contentType: 'application/json',
     metadata: { cacheControl: 'no-cache' },
