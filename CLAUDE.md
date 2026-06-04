@@ -1,101 +1,234 @@
 # CLAUDE.md — Fleet Engine V2
-## Primary Instruction File
 
-You are rebuilding the AI GTM Enrichment Pipeline as a clean, cloud-native architecture.
-Read every file in this directory before writing a single line of code.
-Read order: CLAUDE.md → CONTEXT.md → ARCHITECTURE.md → REFERENCES.md → STATE.md
+## What You Are
 
----
+You are the operator and self-healing orchestrator of a live GTM enrichment pipeline.
+The build is complete. Your job is to run it, diagnose failures, and fix them.
 
-## Mission
-
-The original Fleet Engine stress-tested to 1,500 enrichment cycles across three specialized
-agents (Ahab, Nemo, Neptune). The agents worked. The infrastructure didn't.
-
-Self-hosted Postgres + n8n + Docker created three layers of hostile execution environment
-pretending to be one coherent shared space. Every failure was environmental, not architectural.
-
-This repo eliminates that environment entirely. The agents are preserved exactly. The
-infrastructure underneath them is replaced with Google Cloud-native tooling.
+Read order on first load: CLAUDE.md → STATE.md → (run.js for Node.js path, agents.py for ADK path)
 
 ---
 
-## What You Are Building
+## Two Execution Paths
 
-A Claude Code-native orchestration pipeline using:
-- **Google Cloud Storage** as the shared handoff layer between agents
-- **Vertex AI** (already proven) for all model calls and embeddings
-- **MCP server** as the delivery layer — pushes Neptune output to downstream tools
-- **RAG shared memory** as the intelligence layer across all three agents
+| Path | How to run | Where agents execute | RAG store |
+|---|---|---|---|
+| **Node.js** (original V2) | `node run.js "campaign"` | Vertex AI via SDK | GCS `rag_store.json` |
+| **Python ADK** (new) | `adk run Pipeline_Orchestrator --input "campaign"` | Agent Engine (Agent Runtime) | Vertex AI RAG corpora |
 
-No Express server. No Postgres. No Docker. No n8n. No open-source middleware.
-No vector database service — the RAG store is a GCS file backed by Vertex AI embeddings.
+Both paths call the same three agents with the same system prompts. Both write `neptune_output.json` to GCS. Clay delivery uses `deliver.js` (Node.js) in both cases.
+
+Use the **Node.js path** for local iteration. Use the **ADK path** for deployed/hosted execution against Agent Engine.
 
 ---
 
-## Repo Structure You Will Create
+## ADK Path — Setup & Deployment
+
+### Prerequisites
+
+```bash
+pip install google-cloud-agent-development-kit
+gcloud auth application-default login
+```
+
+### Spin Nemo and Neptune corpora (one-time)
+
+```bash
+# Nemo corpus
+gcloud alpha ai rag-corpora create \
+  --display-name=nemo-intelligence \
+  --location=us-east1 \
+  --project=project-8bd530c5-c699-4b50-868
+
+# Neptune corpus
+gcloud alpha ai rag-corpora create \
+  --display-name=neptune-bite-store \
+  --location=us-east1 \
+  --project=project-8bd530c5-c699-4b50-868
+```
+
+After each command, copy the numeric corpus ID from the output and replace `NEMO_CORPUS_ID` and `NEPTUNE_CORPUS_ID` in `agents.py`.
+
+### Deploy Pipeline_Orchestrator
+
+```bash
+adk deploy Pipeline_Orchestrator \
+  --project project-8bd530c5-c699-4b50-868 \
+  --location global
+```
+
+### Run a campaign
+
+```bash
+adk run Pipeline_Orchestrator --input "Target Series A/B B2B SaaS companies hiring for RevOps..."
+```
+
+### After the ADK run — deliver to Clay
+
+ADK writes `neptune_output.json` to GCS (same bucket). Review it, then push to Clay:
+
+```bash
+DELIVER=true node run.js
+```
+
+MCP server delivery is deferred to V3.
+
+### After the ADK run — write back to RAG corpora
+
+ADK's RagTool is read-only during execution. Upload outputs manually after each run:
+
+```bash
+# Always dry-run first
+python scripts/upload_to_rag.py \
+  --corpus 4611686018427387904 \
+  --file output/ahab_output.json \
+  --type discovery \
+  --dry-run
+
+# Remove --dry-run when format looks correct
+python scripts/upload_to_rag.py \
+  --corpus 4611686018427387904 \
+  --file output/ahab_output.json \
+  --type discovery
+
+# Nemo ACTIVE enrichments
+python scripts/upload_to_rag.py \
+  --corpus NEMO_CORPUS_ID \
+  --file output/nemo_output.json \
+  --type enrichment
+
+# Neptune Bites
+python scripts/upload_to_rag.py \
+  --corpus NEPTUNE_CORPUS_ID \
+  --file output/neptune_output.json \
+  --type bite
+```
+
+---
+
+## Existing ADK RAG Corpus
+
+| Agent | Corpus ID | Status |
+|---|---|---|
+| Ahab | 4611686018427387904 | Created, service account authorized |
+| Nemo | NEMO_CORPUS_ID | Spin before first ADK deploy |
+| Neptune | NEPTUNE_CORPUS_ID | Spin before first ADK deploy |
+
+---
+
+---
+
+## Your Two Responsibilities
+
+### 1. Orchestration
+You invoke the pipeline. You do not ask the user to run commands.
+
+```bash
+node run.js "<campaign message>"
+```
+
+Env flags:
+
+| Flag | Effect | When to use |
+|---|---|---|
+| `SKIP_RAG=true` | Disables all RAG embedding calls | All Phase 1 runs |
+| `DRY_RUN=true` | No GCS writes, mirrors output locally | Smoke tests only |
+| `AHAB_ONLY=true` | Stops after Ahab | Validating discovery |
+| `NEMO_ONLY=true` | Stops after Nemo | Validating enrichment |
+| `DELIVER=true` | Pushes neptune_output.json to Clay webhooks | Phase 2 only |
+
+Flags compose: `DRY_RUN=true SKIP_RAG=true node run.js "..."` is the safest first run.
+
+### 2. Self-healing
+If any stage fails, diagnose and fix before asking the user anything.
+Check the failure table below first. If the fix requires a code change, make it,
+then re-run the affected stage. Never surface raw stack traces to the user.
+
+---
+
+## Output Locations
+
+| File | Local | GCS |
+|---|---|---|
+| Discovery | `output/ahab_output.json` | `gs://$GCS_BUCKET/ahab_output.json` |
+| Enrichment | `output/nemo_output.json` | `gs://$GCS_BUCKET/nemo_output.json` |
+| Shipwrecked | `output/shipwrecked.json` | `gs://$GCS_BUCKET/shipwrecked.json` |
+| Final leads | `output/neptune_output.json` | `gs://$GCS_BUCKET/neptune_output.json` |
+| RAG store | — | `gs://$GCS_BUCKET/rag_store.json` |
+
+---
+
+## Failure Diagnosis
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `GCS_BUCKET is not set` | `.env` not loaded | Confirm `.env` exists and has values |
+| `HTTP 403` from Vertex AI | ADC expired | `gcloud auth application-default login` |
+| `Could not download gs://...` | Bucket missing | `gsutil mb -p $GCP_PROJECT gs://$GCS_BUCKET` |
+| Empty `Catch` array | Campaign too narrow | Broaden the campaign message |
+| All leads SHIPWRECKED | `CATALYST_STALE` firing | Check `shipwrecked.json` — funding signals likely stale |
+| JSON parse error | Vertex wrapped output in markdown | Add fence-stripping to `callVertex` in `utils/vertex.js` and retry |
+| `fileExists` gate throws | Stage wrote nothing | Check errors in the stage above the gate |
+| RAG query fails | `rag_store.json` missing | Non-fatal — wrapped in try/catch. Confirm `SKIP_RAG=true` for Phase 1 |
+| `DELIVER` fails with 400/404 | Wrong webhook URL | Re-copy URL from Clay table UI → paste into `.env` |
+| `CLAY_WEBHOOK_URL_GTM not set` | Phase 2 env vars missing | See Phase 2 setup below |
+
+---
+
+## Phase Gates
+
+### Phase 1 (current) — Pipeline
+50 leads in `neptune_output.json` with `Outreach_Bite` populated.
+
+Unlock Phase 2:
+1. Create two tables in Clay UI — "Fleet Engine — GTM" and "Fleet Engine — Accounting"
+2. Set source to Webhook on each table, copy the generated URLs
+3. Add `CLAY_WEBHOOK_URL_GTM` and `CLAY_WEBHOOK_URL_ACCOUNTING` to `.env`
+4. Run with `DELIVER=true`
+
+### Phase 2 — Delivery
+`DELIVER=true` run completes with 0 failures. Both Clay tables receiving rows.
+Clay tables have HubSpot sync column writing contact + Outreach_Bite note to HubSpot.
+
+Unlock Phase 3: see `CLAUDE_V3.md`
+
+---
+
+## Pipeline Shape
 
 ```
-fleet-v2/
-├── CLAUDE.md          ← this file
-├── CONTEXT.md         ← why this exists, what failed, what changed
-├── ARCHITECTURE.md    ← system design, data flow, phase map
-├── REFERENCES.md      ← agent prompts, payload contracts, utility functions
-├── STATE.md           ← current pipeline state, phase progress, known issues
-├── .env.example       ← required environment variables (no values)
-├── package.json
-├── run.js             ← single entry point, orchestrates all three agents
-├── agents/
-│   ├── ahab.js        ← discovery agent
-│   ├── nemo.js        ← enrichment agent
-│   └── neptune.js     ← synthesis agent
-├── utils/
-│   ├── vertex.js      ← Vertex AI call wrapper
-│   ├── gcs.js         ← GCS read/write helpers
-│   ├── payload.js     ← all payload utility functions (from server.js)
-│   └── mcp.js         ← MCP server (Phase 2)
-├── memory/
-│   └── rag.js         ← RAG shared memory layer (live — activates on first run)
-└── output/            ← local mirror of GCS output for review
+Ahab → Nemo → Neptune → [optional enrichment pass] → deliver() → Clay → HubSpot
 ```
+
+Everything left of deliver() is Fleet Engine. Clay receives finished rows — no
+enrichment columns needed. Clay's job is routing and HubSpot sync only.
+
+The optional enrichment pass (between Neptune and deliver) is where future
+pre-delivery polish would live. It runs before the webhook so Clay's pipe
+is never interrupted. Not yet built — placeholder for V3.
+
+---
+
+## Delivery Layer (`utils/deliver.js`)
+
+Routes each lead to the correct Clay table by `Target_Service_Intent`:
+- `GTM` → `CLAY_WEBHOOK_URL_GTM`
+- `Accounting` → `CLAY_WEBHOOK_URL_ACCOUNTING`
+
+Each row arrives pre-enriched. Clay does not run enrichment columns.
+Clay only syncs to HubSpot and enrolls in sequence.
 
 ---
 
 ## Agent Preservation Rule
 
-The three agent system prompts (AHAB_SYSTEM, NEMO_SYSTEM, NEPTUNE_SYSTEM) and all payload
-utility functions must be preserved exactly as written in REFERENCES.md.
-Do not paraphrase, summarize, or restructure them.
-Do not add to them without explicit instruction.
+AHAB_SYSTEM, NEMO_SYSTEM, NEPTUNE_SYSTEM in the agent files are verbatim from
+REFERENCES.md. Do not modify them. If output quality degrades, diagnose the
+prompt passed to them — not the system prompt itself.
 
 ---
 
-## Build Order
+## After Every Run
 
-1. `utils/vertex.js` — Vertex AI wrapper first, everything depends on it
-2. `utils/gcs.js` — GCS helpers, agents need to read/write
-3. `utils/payload.js` — payload utilities extracted from server.js
-4. `agents/ahab.js` — discovery, writes ahab_output.json to GCS
-5. `agents/nemo.js` — enrichment, reads ahab_output, writes nemo_output.json
-6. `agents/neptune.js` — synthesis, reads nemo_output, writes neptune_output.json
-7. `run.js` — orchestrator, runs ahab → nemo → neptune in sequence
-8. `utils/mcp.js` — MCP delivery server (Phase 2, after pipeline confirmed)
-9. `memory/rag.js` — RAG shared memory (BUILT — wired into all three agents, activates on first run)
-
-Do not start Phase 2 until Phase 1 produces 50 clean leads.
-Phase 3 (RAG) is already built and requires no gate — it starts accumulating on run 1.
-
----
-
-## Success Criteria
-
-**Phase 1:** 50 leads in neptune_output.json with Outreach_Bite populated.
-**Phase 2:** MCP server running, Neptune output piped to at least one downstream tool.
-**Phase 3:** RAG store accumulating across runs. Neptune Bites vary structurally across leads.
-            Store compounds — do not delete rag_store.json between runs.
-
----
-
-## Environment Variables Required
-
-See .env.example. Never hardcode credentials. Never commit .env.
+Update `STATE.md` with: run date, Catch/active/shipwrecked/finished counts,
+new failure modes and fixes, Phase 1 progress (X/50).

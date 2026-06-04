@@ -39,7 +39,7 @@ Target: 50 clean leads in neptune_output.json
 | Vertex AI API | Enabled (V1 confirmed) | Covers both generateContent and text-embedding-004 |
 | ADC Auth | Unknown | Run: gcloud auth application-default login |
 | Node dependencies | Not Installed | Run: npm install |
-| GitHub Remote | Connected | https://github.com/BlueSkyGTM/agentic-gtm-mcp |
+| GitHub Remote | Connected | https://github.com/BlueSkyGTM/fleet-engine-cortex |
 
 ---
 

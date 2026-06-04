@@ -1,8 +1,8 @@
-# agentic-gtm-mcp
+# Fleet Engine: Cortex
 
 **The agents worked. The infrastructure didn't.**
 
-This is Fleet Engine V2 — a full rebuild of the [ai-gtm-enrichment-pipeline](https://github.com/BlueSkyGTM/ai-gtm-enrichment-pipeline) using Google Cloud-native infrastructure in place of the self-hosted stack that kept failing.
+Claude Code as the Admiral. CLI-native orchestration layer built on Google ADK — a full rebuild of [Fleet Engine: Fathom](https://github.com/BlueSkyGTM/fleet-engine-fathom) using Agent Engine in place of the self-hosted stack that kept failing.
 
 ---
 
@@ -159,7 +159,7 @@ All files live in GCS and are mirrored to `output/` locally for review.
 ## Repository Structure
 
 ```
-agentic-gtm-mcp/
+fleet-engine-cortex/
 ├── CLAUDE.md          ← primary instruction file for Claude Code
 ├── CONTEXT.md         ← why V1 failed, what V2 changes
 ├── ARCHITECTURE.md    ← system design, data flow, phase map
@@ -186,6 +186,6 @@ agentic-gtm-mcp/
 
 ## V1 Reference
 
-The original pipeline: [ai-gtm-enrichment-pipeline](https://github.com/BlueSkyGTM/ai-gtm-enrichment-pipeline)
+The original pipeline: [Fleet Engine: Fathom](https://github.com/BlueSkyGTM/fleet-engine-fathom)
 
 Failure log, 18 documented failure modes, and the architecture decisions that led to V2 are in [CONTEXT.md](CONTEXT.md).

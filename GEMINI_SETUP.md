@@ -17,7 +17,7 @@ You are executing a specific setup sequence. Read every rule before running anyt
 
 ## Context
 
-You are setting up the Google Cloud environment for a Node.js pipeline called `agentic-gtm-mcp`.
+You are setting up the Google Cloud environment for the Fleet Engine: Cortex pipeline.
 The pipeline uses:
 - **Vertex AI** (Gemini models + Google Search grounding) for agent calls
 - **Google Cloud Storage** as the shared file handoff layer between agents
