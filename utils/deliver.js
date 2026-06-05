@@ -20,16 +20,6 @@ import { appendLeads } from './sheets.js';
  * @returns {Promise<{ ok: number, failed: number, errors: object[] }>}
  */
 export async function deliver(bucket) {
-  if (!process.env.GOOGLE_SHEET_ID) {
-    throw new Error(
-      '[deliver] GOOGLE_SHEET_ID not set in .env\n' +
-      '          1. Create a Google Sheet\n' +
-      '          2. Copy the ID from the URL: /spreadsheets/d/<ID>/edit\n' +
-      '          3. Add GOOGLE_SHEET_ID=<ID> to .env\n' +
-      '          4. Share the sheet with raymondf.gtm@gmail.com as Editor'
-    );
-  }
-
   const leads = await readJSON(bucket, 'neptune_output.json');
   if (!leads?.length) throw new Error('[deliver] neptune_output.json is empty — nothing to deliver');
 

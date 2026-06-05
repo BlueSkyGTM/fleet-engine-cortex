@@ -100,19 +100,28 @@ Each lead has: Company, URL, Contact name/title/email, Friction type, Funding si
 
 ### Step 3 — Deliver to Google Sheets
 
-First time only: set `GOOGLE_SHEET_ID` in `.env`:
-1. Create a sheet at sheets.google.com
-2. Copy the ID from the URL: `https://docs.google.com/spreadsheets/d/THIS_PART/edit`
-3. Share the sheet with `raymondf.gtm@gmail.com` as Editor
-4. Add to `.env`: `GOOGLE_SHEET_ID=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms`
+**One-time setup (2 minutes):**
+1. Open your Google Sheet
+2. Extensions → Apps Script
+3. Delete any existing code, paste everything from `SHEETS_WEBHOOK.gs` in this repo
+4. Click Deploy → New deployment → Web app
+5. Set: Execute as = **Me**, Who has access = **Anyone**
+6. Click Deploy → copy the Web App URL
+7. Add to `.env`: `SHEETS_WEBHOOK_URL=https://script.google.com/macros/s/...`
 
 Then deliver:
 
 ```bash
-DELIVER=true node run.js
+DELIVER_ONLY=true node run.js
 ```
 
-Leads append to the sheet. Headers are written automatically on the first run.
+Or deliver at the end of a pipeline run:
+
+```bash
+DELIVER=true SKIP_RAG=true node run.js "campaign message"
+```
+
+Leads append automatically. Headers written on first run. Setup never needs to be repeated.
 
 ---
 
