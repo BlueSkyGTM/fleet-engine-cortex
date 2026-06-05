@@ -8,15 +8,12 @@ Update after every session. Claude Code reads this at the start of every session
 ## Current Phase
 
 **Phase 1 — GCS Pipeline**
-Status: READY TO RUN — repo scaffolded, environment setup required
+Status: RUNNING — first run complete, 4/50 leads
 Target: 50 clean leads in neptune_output.json
 
-### Next Steps (in order)
-1. `npm install` — install @google-cloud/storage, @google-cloud/vertexai, dotenv, uuid
-2. `cp .env.example .env` — fill in GCP_PROJECT and GCS_BUCKET
-3. `gcloud auth application-default login` — authenticate with Google Cloud (if not already done)
-4. `gsutil mb -p $GCP_PROJECT gs://$GCS_BUCKET` — create the GCS handoff bucket
-5. `node run.js "campaign message"` — first pipeline run (see Campaign Config Reference below)
+### Next Steps
+- Run more campaigns with varied targeting to accumulate leads toward the 50-lead gate
+- Once SKIP_RAG is removed, the RAG corpus will compound across runs
 
 ---
 
@@ -24,7 +21,7 @@ Target: 50 clean leads in neptune_output.json
 
 | Phase | Name | Status | Gate |
 |---|---|---|---|
-| 1 | GCS Pipeline | Not Started | 50 leads in neptune_output.json |
+| 1 | GCS Pipeline | In Progress — 4/50 | 50 leads in neptune_output.json |
 | 2 | MCP Delivery | Blocked on Phase 1 | MCP pushing to 1 downstream tool |
 | 3 | RAG Memory | Built — activates on first run | Neptune Bites vary structurally across leads |
 
@@ -34,11 +31,11 @@ Target: 50 clean leads in neptune_output.json
 
 | Item | Status | Notes |
 |---|---|---|
-| GCP Project | Unknown | Confirm project ID in .env |
-| GCS Bucket | Not Created | Create before first run |
-| Vertex AI API | Enabled (V1 confirmed) | Covers both generateContent and text-embedding-004 |
-| ADC Auth | Unknown | Run: gcloud auth application-default login |
-| Node dependencies | Not Installed | Run: npm install |
+| GCP Project | ✅ Set | project-8bd530c5-c699-4b50-868 |
+| GCS Bucket | ✅ Created | fleet-engine-cortex-project-8bd530c5-c699-4b50-868 (us-central1) |
+| Vertex AI API | ✅ Enabled | gemini-2.5-flash + gemini-2.5-pro |
+| ADC Auth | ✅ Authenticated | application_default_credentials.json set |
+| Node dependencies | ✅ Installed | 97 packages |
 | GitHub Remote | Connected | https://github.com/BlueSkyGTM/fleet-engine-cortex |
 
 ---
@@ -56,6 +53,20 @@ Target: 50 clean leads in neptune_output.json
 ---
 
 ## Run Log
+
+### Run 01 — 2026-06-05
+```
+Campaign: Series A/B B2B SaaS hiring for RevOps/GTM Ops. HubSpot, Salesforce, Clay, n8n, Zapier, Apollo signals.
+Ahab Catch: 8
+Nemo Active: 4 (Raspberry AI, Letter AI, Ampa Health, Trint)
+Nemo Shipwrecked: 4 — CATALYST_STALE (funding > 18 months)
+Neptune Finished: 4
+Issues: 3 fixes required before first run:
+  - run.js curly apostrophe syntax error (line 118)
+  - Model versions stale (preview-05-20 → gemini-2.5-flash stable)
+  - grounding + responseMimeType incompatible — conditionally excluded
+Notes: SKIP_RAG=true. RAG corpus empty on first run by design.
+```
 
 ### Template (copy for each run)
 ```

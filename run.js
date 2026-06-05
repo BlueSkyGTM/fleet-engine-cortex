@@ -115,7 +115,7 @@ async function main() {
     await deliver(bucket);
   }
 
-  console.log('\n  Update STATE.md with this run's results.\n');
+  console.log('\n  Update STATE.md with this run\'s results.\n');
 }
 
 // Confirm a file exists in GCS before proceeding to the next stage

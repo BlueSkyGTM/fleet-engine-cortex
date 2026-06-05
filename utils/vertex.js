@@ -13,8 +13,8 @@ const PROJECT  = process.env.GCP_PROJECT;
 const LOCATION = 'us-central1';
 
 export const MODELS = {
-  FLASH: 'gemini-2.5-flash-preview-05-20',
-  PRO:   'gemini-2.5-pro-preview-05-06',
+  FLASH: 'gemini-2.5-flash',
+  PRO:   'gemini-2.5-pro',
 };
 
 /**
@@ -44,7 +44,9 @@ export async function callVertex(model, systemPrompt, userPrompt, opts = {}) {
     ],
     generationConfig: {
       temperature: 0,
-      ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}),
+      // responseMimeType cannot be used with grounding (Vertex API constraint)
+      ...(!grounding ? { responseMimeType: 'application/json' } : {}),
+      ...(schema ? { responseSchema: schema } : {}),
     },
     ...(grounding ? { tools: [{ googleSearch: {} }] } : {}),
   };
@@ -74,11 +76,18 @@ export async function callVertex(model, systemPrompt, userPrompt, opts = {}) {
     throw new Error(`[vertex] Empty response from model: ${model}\nFull response: ${JSON.stringify(json).slice(0, 400)}`);
   }
 
-  // Strip markdown fences if model wraps output despite instructions
-  const cleaned = rawText
+  // Strip markdown fences
+  let cleaned = rawText
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
     .trim();
+
+  // When grounding is on the model may prefix with prose — extract the JSON object
+  if (grounding && !cleaned.startsWith('{')) {
+    const start = cleaned.indexOf('{');
+    const end   = cleaned.lastIndexOf('}');
+    if (start !== -1 && end !== -1) cleaned = cleaned.slice(start, end + 1);
+  }
 
   try {
     return JSON.parse(cleaned);
