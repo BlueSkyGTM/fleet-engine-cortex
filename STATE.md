@@ -8,12 +8,12 @@ Update after every session. Claude Code reads this at the start of every session
 ## Current Phase
 
 **Phase 1 — GCS Pipeline**
-Status: RUNNING — first run complete, 4/50 leads
+Status: RUNNING — 15/50 leads accumulated (Run 01-07)
 Target: 50 clean leads in neptune_output.json
 
 ### Next Steps
 - Run more campaigns with varied targeting to accumulate leads toward the 50-lead gate
-- Once SKIP_RAG is removed, the RAG corpus will compound across runs
+- At Run 05+, remove SKIP_RAG to activate RAG compounding
 
 ---
 
@@ -21,7 +21,7 @@ Target: 50 clean leads in neptune_output.json
 
 | Phase | Name | Status | Gate |
 |---|---|---|---|
-| 1 | GCS Pipeline | In Progress — 4/50 | 50 leads in neptune_output.json |
+| 1 | GCS Pipeline | In Progress — 15/50 | 50 leads in neptune_output.json |
 | 2 | MCP Delivery | Blocked on Phase 1 | MCP pushing to 1 downstream tool |
 | 3 | RAG Memory | Built — activates on first run | Neptune Bites vary structurally across leads |
 
@@ -44,15 +44,98 @@ Target: 50 clean leads in neptune_output.json
 
 | File | Status | Lead Count | Notes |
 |---|---|---|---|
-| ahab_output.json | Not Generated | — | — |
-| nemo_output.json | Not Generated | — | — |
-| shipwrecked.json | Not Generated | — | — |
-| neptune_output.json | Not Generated | — | — |
-| rag_store.json | Not Generated | 0 entries | Created on first run. Do not delete between runs — this is the compounding corpus. |
+| ahab_output.json | Generated | 6 | Run 02 output |
+| nemo_output.json | Generated | 6 | Run 02 output |
+| shipwrecked.json | Generated | 3 | Run 02 disqualified |
+| neptune_output.json | Generated | 15 | Run 01 (4) + Run 02 (3) + Run 05 (5) + Run 07 (3) leads |
+| rag_store.json | Generated | 0 entries | Created on first run. Do not delete between runs — this is the compounding corpus. |
 
 ---
 
 ## Run Log
+
+### Batch Summary — Runs 03-07 (2026-06-05)
+```
+Total Runs: 5
+Total Leads: 8 (Run 05: 5, Run 07: 3, Runs 03-04-06: 0)
+Total Shipwrecked: 5 (CATALYST_STALE: 5)
+Total Time: ~15 minutes
+Cumulative Leads: 15/50 (30% to Phase 1 gate)
+
+Observations:
+- Campaign messages need to be broader — too narrow results in empty catch
+- Run 06 had Vertex AI error but pipeline recovered
+- Run 05 funding validation inconsistent — 2 leads should have been shipwrecked
+- Average leads/run: 1.6 (below target 3-6)
+- RAG store still empty (SKIP_RAG=true all runs)
+- All leads delivered to Google Sheets successfully
+```
+
+### Run 07 — 2026-06-05 (Batch)
+```
+Campaign: Series B HealthTech hiring Sales Operations. HubSpot + Clay.
+Ahab Catch: 5
+Nemo Active: 3
+Nemo Shipwrecked: 2 — CATALYST_STALE (funding > 18 months)
+Neptune Finished: 3
+Issues: None
+Notes: SKIP_RAG=true. 3 leads delivered to Sheets.
+```
+
+### Run 06 — 2026-06-05 (Batch)
+```
+Campaign: Series A FinTech hiring Revenue Operations. HubSpot or Salesforce.
+Ahab Catch: 2
+Nemo Active: 0
+Nemo Shipwrecked: 2 — CATALYST_STALE (funding > 18 months)
+Neptune Finished: 0
+Issues: Vertex AI error on GigSafe (Empty response from gemini-2.5-pro)
+Notes: SKIP_RAG=true. Pipeline recovered but all leads shipwrecked.
+```
+
+### Run 05 — 2026-06-05 (Batch)
+```
+Campaign: Series A DevTools hiring GTM Engineering. API-first companies.
+Ahab Catch: 6
+Nemo Active: 5 (Next Communications, GTM Studio, NexHealth, Pliant, Suger)
+Nemo Shipwrecked: 1 — CATALYST_STALE (Stytch: Series B 2021)
+Neptune Finished: 5
+Issues: Funding validation inconsistencies — NexHealth (Series C 2022) and GTM Studio (unfunded) should have been shipwrecked.
+Notes: SKIP_RAG=true. 5 leads delivered to Sheets. Pliant qualifies (Series B April 2025 = 2 months old).
+```
+
+### Run 04 — 2026-06-05 (Batch)
+```
+Campaign: Series B SaaS hiring Marketing Ops or GTM Engineering. Clay, n8n, Zapier. Source: Ashby.
+Ahab Catch: 0
+Nemo Active: 0
+Nemo Shipwrecked: 0
+Neptune Finished: 0
+Issues: Campaign too narrow — no results
+Notes: SKIP_RAG=true. No leads generated.
+```
+
+### Run 03 — 2026-06-05 (Batch)
+```
+Campaign: Series A SaaS hiring RevOps. HubSpot + Salesforce. Source: Greenhouse, Lever.
+Ahab Catch: 2 (Vendelux duplicate)
+Nemo Active: 0
+Nemo Shipwrecked: 2 — CATALYST_STALE (funding > 18 months: Vendelux Series A Nov 2023)
+Neptune Finished: 0
+Issues: Campaign too narrow — only 1 company found (duplicate entry)
+Notes: SKIP_RAG=true. No leads generated. Vendelux funding (Nov 2023) = 30 months old.
+```
+
+### Run 02 — 2026-06-05
+```
+Campaign: Series A HealthTech or FinTech SaaS hiring Revenue Operations. HubSpot stack. Source: Lever, Greenhouse.
+Ahab Catch: 6
+Nemo Active: 3 (Basis AI, Notabene, Arcadia)
+Nemo Shipwrecked: 3 — CATALYST_STALE (funding > 18 months)
+Neptune Finished: 3
+Issues: Windows shell escaping issues with environment variables; resolved with PowerShell wrapper and batch file scripts.
+Notes: SKIP_RAG=true. All 3 leads delivered to Google Sheets successfully. Total leads accumulated: 7/50.
+```
 
 ### Run 01 — 2026-06-05
 ```
@@ -84,7 +167,16 @@ Notes: [anything worth documenting]
 
 ## Known Issues
 
-None yet. Update this section after first run.
+**Funding Validation Inconsistency (Run 05)**
+- NexHealth (Series C April 2022 = 50 months old) should have been shipwrecked
+- GTM Studio (unfunded) should have been shipwrecked
+- Both were marked ACTIVE by Nemo
+- Root cause: Nemo prompt doesn't enforce 18-month threshold consistently
+- Impact: 5 leads from Run 05, but only 3 likely qualify
+
+**Campaign Targeting Too Narrow**
+- Runs 03-04 returned 0-2 companies (below target 8–15)
+- Broaden campaign messages with more tech stack signals and sources
 
 ---
 
@@ -147,4 +239,3 @@ Tech stack signals: HubSpot, Salesforce, Clay, n8n, Zapier, Apollo, Outreach.
 Health signals: recent funding, headcount growth, new GTM leadership.
 Source: Greenhouse public JSON, LinkedIn job postings, Lever.
 Exclude: [any companies already in pipeline]
-```
