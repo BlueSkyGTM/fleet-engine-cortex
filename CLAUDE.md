@@ -225,6 +225,40 @@ Phase 1 gate: 50 leads in neptune_output.json total. At 4/50.
 
 ---
 
+## What "Orchestrate Leads" Means
+
+When you are told to **orchestrate leads**, this is what you are doing:
+
+**The business context:**
+Raymond is a GTM (go-to-market) consultant. He finds companies that have a broken sales or operations process, reaches out to them, and offers to fix it. To do that, he needs to know:
+- Which companies are actively scaling their GTM team right now (hiring signals)
+- What specific problem each company has (friction type)
+- Who the right person to contact is
+- What to say to that person
+
+**The pipeline automates all of that:**
+1. **Ahab** reads job postings as signals. A company hiring a "Revenue Operations Manager" is telling you they have a GTM problem. Ahab finds these companies.
+2. **Nemo** researches each company. It figures out what type of problem they have (e.g. "their HubSpot and Salesforce aren't syncing"), finds the right contact person, and cuts any company where the hiring signal is too old to act on.
+3. **Neptune** writes the first message. It frames the contact's specific problem back to them and offers the exact outcome they already want. Not a template — a message grounded in what that company is actually going through.
+
+**The output is a list of companies with:**
+- A named contact and their title
+- The specific operational problem they're experiencing
+- A ready-to-send first message
+
+That list goes to Google Sheets. Raymond reviews it and sends the outreach.
+
+**So when you are told to "orchestrate leads" or "run the pipeline":**
+
+```bash
+SKIP_RAG=true node run.js "YOUR CAMPAIGN MESSAGE"
+DELIVER_ONLY=true node run.js
+```
+
+That's it. You are generating a list of warm, researched prospects for a consulting business.
+
+---
+
 ## Do Not Touch
 
 - `agents/ahab.js` lines 20–44 (AHAB_SYSTEM prompt)
