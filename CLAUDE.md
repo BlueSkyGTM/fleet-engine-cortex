@@ -66,8 +66,29 @@ Health signals: recent funding (last 18 months), headcount growth.
 Source: Greenhouse, Lever, Ashby.
 ```
 
-SKIP_RAG=true on the first few runs — the RAG corpus is empty until you have 5+ runs.
-Remove it once you've done several runs and want compounding memory.
+Use `SKIP_RAG=true` for the first 4–5 runs. The RAG store starts empty so there is
+nothing to query. Remove it once you have several runs in and want compounding memory.
+
+**Why runs produce fewer leads than expected:**
+Ahab calls Vertex AI with Google Search grounding. Gemini returns roughly 8–15 companies
+per run depending on how specific the campaign message is. Nemo then cuts anything with
+funding older than 18 months (CATALYST_STALE). Expect 3–6 active leads per run.
+
+**To hit 50 leads, run 10–15 times with varied targeting.** Split by vertical or role:
+
+```bash
+# Run focused on RevOps
+SKIP_RAG=true node run.js "Series A/B SaaS hiring RevOps Manager. HubSpot + Salesforce. Source: Greenhouse, Lever."
+
+# Run focused on Marketing Ops
+SKIP_RAG=true node run.js "Series B SaaS hiring Marketing Ops or GTM Engineering. Clay, n8n, Zapier signals. Source: Ashby."
+
+# Run focused on a different sector
+SKIP_RAG=true node run.js "Series A HealthTech or FinTech SaaS hiring Revenue Operations. HubSpot stack. Source: Lever, Greenhouse."
+```
+
+Each varied run finds different companies. Once you remove SKIP_RAG, the store deduplicates
+across all runs automatically — Ahab will never resurface a company it has already found.
 
 ### Step 2 — Check output
 
@@ -92,6 +113,33 @@ DELIVER=true node run.js
 ```
 
 Leads append to the sheet. Headers are written automatically on the first run.
+
+---
+
+## How the Pipeline Learns (RAG)
+
+The pipeline gets smarter across runs through a vector store in `memory/rag.js`.
+The store lives at `gs://{GCS_BUCKET}/rag_store.json` and is never deleted between runs.
+
+**What gets stored after each run:**
+- Every company Ahab discovered (`discovery` entries)
+- Every lead Nemo enriched (`enrichment` entries)
+- Every Outreach Bite Neptune wrote (`bite` entries)
+
+**What each agent queries before it works:**
+
+| Agent | Queries for | Uses it to |
+|---|---|---|
+| Ahab | Prior `discovery` entries | Inject as "Excluded Companies" — never re-surfaces a lead already in the pipeline |
+| Nemo | Prior `enrichment` entries for similar companies | Calibrate friction classification against real examples it has seen |
+| Neptune | Prior `bite` entries with the same friction type | Vary the opening structure — avoids sending the same-shaped message twice |
+
+**The compounding effect:**
+- Runs 1–4: store is sparse, RAG adds little. Use `SKIP_RAG=true`.
+- Runs 5–10: dedup starts working. Ahab stops returning stale companies.
+- Runs 10+: Nemo friction classifications tighten. Neptune Bites vary structurally.
+
+**To activate RAG:** remove `SKIP_RAG=true` from your run command. That's it.
 
 ---
 
