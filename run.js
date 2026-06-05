@@ -11,11 +11,22 @@ import { fileExists } from './utils/gcs.js';
 import { deliver }    from './utils/deliver.js';
 
 async function main() {
+  // DELIVER_ONLY=true — skip all agents, just push existing neptune_output.json
+  if (process.env.DELIVER_ONLY === 'true') {
+    const bucket = process.env.GCS_BUCKET;
+    if (!bucket) { console.error('❌  GCS_BUCKET not set'); process.exit(1); }
+    console.log('\n📊 DELIVER_ONLY — pushing existing neptune_output.json to sheet...');
+    await deliver(bucket);
+    console.log('  Done.\n');
+    process.exit(0);
+  }
+
   const campaign = process.argv[2];
 
   if (!campaign?.trim()) {
     console.error('\n❌  No campaign message provided.');
-    console.error('    Usage: node run.js "your campaign message"\n');
+    console.error('    Usage: node run.js "your campaign message"');
+    console.error('    To deliver existing output: DELIVER_ONLY=true node run.js\n');
     process.exit(1);
   }
 
@@ -104,8 +115,7 @@ async function main() {
 
   if (finished.length >= 50) {
     console.log('\n  🎯 PHASE 1 GATE MET — 50+ leads with Outreach_Bite');
-    console.log('     Phase 2 ready: set CLAY_WEBHOOK_URL_GTM + CLAY_WEBHOOK_URL_ACCOUNTING in .env');
-    console.log('     Then re-run with DELIVER=true');
+    console.log('     Run: DELIVER_ONLY=true node run.js  ← push all leads to Google Sheets');
   } else {
     console.log(`\n  📊 Phase 1 progress: ${finished.length}/50 leads`);
   }

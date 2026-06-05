@@ -18,18 +18,26 @@ V2 eliminates every layer of that environment.
 
 ---
 
-## What V2 Does Differently
+## What Cortex Does Differently
 
-| V1 | V2 |
+| Fleet Engine: Fathom (V1) | Fleet Engine: Cortex (V2) |
 |---|---|
+| n8n workflows as orchestrator | Claude Code as Admiral + `run.js` / Python ADK |
 | Postgres as state store | Google Cloud Storage as handoff layer |
-| n8n as orchestrator | Claude Code + `run.js` |
-| Docker + VM | No containers, no self-hosted infra |
-| Express HTTP server | Direct agent invocation |
+| Docker + GCP VM | No containers, no self-hosted infra |
+| n8n HTTP server + Express serializer | Direct agent invocation |
 | DB polling between agents | GCS file read/write |
 | Manual credential management | Application Default Credentials |
+| No RAG memory | Vertex AI RAG corpora (us-central1 Serverless) |
 
-The three agent system prompts — AHAB_SYSTEM, NEMO_SYSTEM, NEPTUNE_SYSTEM — are preserved exactly from V1. Nothing about the agents changed. Everything underneath them did.
+The three agent system prompts — AHAB_SYSTEM, NEMO_SYSTEM, NEPTUNE_SYSTEM — are preserved exactly from Fathom. Nothing about the agents changed. Everything underneath them did.
+
+### Two execution paths
+
+| Path | Entry point | Where agents run | RAG |
+|---|---|---|---|
+| **Node.js** (local iteration) | `node run.js "campaign"` | Vertex AI via SDK | GCS `rag_store.json` |
+| **Python ADK** (deployed) | `adk run Pipeline_Orchestrator` | Agent Engine (Agent Runtime) | Vertex AI RAG corpora |
 
 ---
 
@@ -73,7 +81,7 @@ Campaign message (CLI input)
         ▼
 ┌──────────────┐
 │  MCP SERVER  │  Phase 2
-│   Delivery   │  Pushes Neptune output to Clay, HubSpot,
+│   Delivery   │  Appends Neptune output to Google Sheets.
 └──────────────┘  Google Sheets, or any downstream tool
         │
         ▼
@@ -122,7 +130,7 @@ gcloud auth application-default login
 
 ### 2. Create GCS bucket
 ```bash
-gsutil mb -p YOUR_PROJECT_ID gs://YOUR_BUCKET_NAME
+gsutil mb -p YOUR_PROJECT_ID gs://fleet-engine-cortex-YOUR_PROJECT_ID
 ```
 
 ### 3. Install
@@ -136,10 +144,25 @@ cp .env.example .env
 # Set GCP_PROJECT and GCS_BUCKET in .env
 ```
 
-### 5. Run
+### 5. Run (Node.js path — local iteration)
 ```bash
 node run.js "Target Series A/B B2B SaaS companies hiring for RevOps or GTM roles. Tech stack signals: HubSpot, Salesforce, Clay, n8n, Zapier. Health signals: recent funding, headcount growth. Source: Greenhouse, LinkedIn, Lever."
 ```
+
+### 6. Run (ADK path — deployed execution)
+```bash
+pip install google-cloud-agent-development-kit
+adk deploy Pipeline_Orchestrator --project project-8bd530c5-c699-4b50-868 --location global
+adk run Pipeline_Orchestrator --input "campaign message"
+```
+
+### RAG corpora (already live — no setup needed)
+
+| Agent | Corpus ID | Region | Mode |
+|---|---|---|---|
+| Ahab | `6536218395128365056` | us-central1 | Serverless |
+| Nemo | `5352756855548411904` | us-central1 | Serverless |
+| Neptune | `3877687240096219136` | us-central1 | Serverless |
 
 ---
 

@@ -48,7 +48,7 @@ MCP is **not** used for inter-agent handoffs. GCS handles that.
 
 MCP is the **downstream delivery layer** (Phase 2). After Neptune writes its output,
 the MCP server reads `neptune_output.json` and exposes tools for pushing leads to
-Clay, HubSpot, or Google Sheets without manual file handling.
+Google Sheets without manual file handling.
 
 `utils/mcp.js` is a stub. Do not implement it until 50 leads clear the full pipeline.
 
@@ -90,5 +90,5 @@ Claude Code is the only orchestrator. Vertex AI is the only model layer.
 
 ## GCS Bucket Naming Convention
 
-Use `fleet-engine-v2-[project-id]` as the bucket name (globally unique, us-central1).
-Example: if project is `my-project-123`, bucket is `fleet-engine-v2-my-project-123`.
+Use `fleet-engine-cortex-[project-id]` as the bucket name (globally unique, us-central1).
+Example: if project is `my-project-123`, bucket is `fleet-engine-cortex-my-project-123`.

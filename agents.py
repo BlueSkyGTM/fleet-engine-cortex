@@ -4,28 +4,15 @@ Python ADK (Agent Development Kit) orchestration layer.
 
 Architecture:
   Pipeline_Orchestrator (parent)
-    ├── Ahab   (gemini-2.5-flash-preview-05-20)  — discovery, high-volume, Google Search grounding
-    ├── Nemo   (gemini-2.5-pro-preview-05-06)     — single-lead enrichment, Google Search grounding
-    └── Neptune (gemini-2.5-pro-preview-05-06)    — Outreach Bite synthesis (no grounding)
+    ├── Ahab   (gemini-2.5-flash)  — discovery, high-volume, Google Search grounding
+    ├── Nemo   (gemini-2.5-pro)     — single-lead enrichment, Google Search grounding
+    └── Neptune (gemini-2.5-pro)    — Outreach Bite synthesis (no grounding)
 
-RAG Corpora (Vertex AI RAG Engine, us-east1):
+RAG Corpora (Vertex AI RAG Engine, us-central1, Serverless mode):
   Project number: 954265623326
-  Ahab corpus:    4611686018427387904  ← created, service account authorized
-  Nemo corpus:    NEMO_CORPUS_ID       ← spin with command below, then replace
-  Neptune corpus: NEPTUNE_CORPUS_ID    ← spin with command below, then replace
-
-  gcloud alpha ai rag-corpora create \
-    --display-name=nemo-intelligence \
-    --location=us-east1 \
-    --project=project-8bd530c5-c699-4b50-868
-
-  gcloud alpha ai rag-corpora create \
-    --display-name=neptune-bite-store \
-    --location=us-east1 \
-    --project=project-8bd530c5-c699-4b50-868
-
-  After each corpus is created, copy its ID from the output and replace the
-  placeholder strings in the nemo_rag and neptune_rag definitions below.
+  Ahab corpus:    6536218395128365056
+  Nemo corpus:    5352756855548411904
+  Neptune corpus: 3877687240096219136
 
 RAG write-back (not automatic):
   After each campaign run, upload output files to the corpora:
@@ -50,9 +37,9 @@ Invoking after deploy:
     "https://agentengine.googleapis.com/v1/projects/project-8bd530c5-c699-4b50-868/locations/global/agents/Pipeline_Orchestrator:chat" \\
     -d '{"query": "Campaign: [your campaign message]"}'
 
-Clay delivery after ADK run:
+Google Sheets delivery after ADK run:
   The ADK pipeline writes neptune_output.json to GCS (same bucket as Node.js V2).
-  To push to Clay + HubSpot, run the existing Node.js deliver step:
+  To push to Google Sheets, run:
     DELIVER=true node run.js
   MCP server delivery is deferred to V3.
 
@@ -71,17 +58,15 @@ from google.adk.tools import RagTool
 
 # Ahab's deduplication vault — service account already authorized
 ahab_rag = RagTool(
-    corpus_name='projects/954265623326/locations/us-east1/ragCorpora/4611686018427387904'
+    corpus_name='projects/954265623326/locations/us-central1/ragCorpora/6536218395128365056'
 )
 
-# Spin Nemo corpus first, then replace NEMO_CORPUS_ID with the numeric ID
 nemo_rag = RagTool(
-    corpus_name='projects/954265623326/locations/us-east1/ragCorpora/NEMO_CORPUS_ID'
+    corpus_name='projects/954265623326/locations/us-central1/ragCorpora/5352756855548411904'
 )
 
-# Spin Neptune corpus first, then replace NEPTUNE_CORPUS_ID with the numeric ID
 neptune_rag = RagTool(
-    corpus_name='projects/954265623326/locations/us-east1/ragCorpora/NEPTUNE_CORPUS_ID'
+    corpus_name='projects/954265623326/locations/us-central1/ragCorpora/3877687240096219136'
 )
 
 # =============================================================================
@@ -294,7 +279,7 @@ You receive a campaign message and coordinate the full GTM enrichment pipeline.
 - Pass Ahab's Catch verbatim to Nemo — do not filter or modify.
 - Pass Nemo's Enriched_Lead + Nemo_Enrich_Audit verbatim to Neptune — do not modify.
 - SHIPWRECKED leads are not passed to Neptune.
-- After Neptune outputs, stop. Clay delivery is a separate step:
+- After Neptune outputs, stop. Sheets delivery is a separate step:
   run `DELIVER=true node run.js` in the Node.js environment after reviewing the output.
 
 [Output]:
@@ -306,7 +291,7 @@ Return the final neptune_output array. Raw JSON only."""
 
 ahab = LlmAgent(
     name='Ahab',
-    model='gemini-2.5-flash-preview-05-20',
+    model='gemini-2.5-flash',
     description='High-volume lead harvester. Fills the Catch array from job listings and funding signals. Uses Google Search grounding for discovery.',
     instruction=AHAB_SYSTEM,
     tools=[ahab_rag],
@@ -314,7 +299,7 @@ ahab = LlmAgent(
 
 nemo = LlmAgent(
     name='Nemo',
-    model='gemini-2.5-pro-preview-05-06',
+    model='gemini-2.5-pro',
     description='Single-lead diagnostic enrichment. Classifies friction type (API Stutter, Scale Friction, Manual Data Debt, Displacement Signal) and produces Clay-ready structured output. Uses Google Search grounding.',
     instruction=NEMO_SYSTEM,
     tools=[nemo_rag],
@@ -322,7 +307,7 @@ nemo = LlmAgent(
 
 neptune = LlmAgent(
     name='Neptune',
-    model='gemini-2.5-pro-preview-05-06',
+    model='gemini-2.5-pro',
     description='Outreach Bite synthesis. Receives Nemo friction profile, produces Schwartz-style Outreach Bite. No search grounding — synthesizes from Nemo output only.',
     instruction=NEPTUNE_SYSTEM,
     tools=[neptune_rag],
@@ -331,7 +316,7 @@ neptune = LlmAgent(
 # Root agent — the entry point for `adk deploy`
 root_agent = LlmAgent(
     name='Pipeline_Orchestrator',
-    model='gemini-2.5-flash-preview-05-20',
+    model='gemini-2.5-flash',
     description='Master GTM enrichment pipeline. Receives a campaign message and returns enriched leads with Schwartz-style Outreach Bites. Runs Ahab → Nemo → Neptune sequentially.',
     instruction=ORCHESTRATOR_INSTRUCTION,
     sub_agents=[ahab, nemo, neptune],

@@ -157,7 +157,8 @@ The store lives at `gs://{GCS_BUCKET}/rag_store.json` and is never deleted betwe
 | Flag | Effect | When |
 |---|---|---|
 | `SKIP_RAG=true` | Skip RAG memory calls | Always use for early runs |
-| `DELIVER=true` | Push neptune_output.json to Google Sheets | After confirming output looks good |
+| `DELIVER=true` | Push to Google Sheets at end of run | Combine with a campaign run |
+| `DELIVER_ONLY=true` | Push existing neptune_output.json to Sheets | After a run, no re-run needed |
 | `DRY_RUN=true` | No GCS writes, local only | Testing changes |
 | `AHAB_ONLY=true` | Stop after Ahab | Debug discovery |
 | `NEMO_ONLY=true` | Stop after Nemo | Debug enrichment |
@@ -175,7 +176,7 @@ Flags compose: `DRY_RUN=true SKIP_RAG=true node run.js "campaign"`
 | `HTTP 404` from Vertex AI (model not found) | Model name is wrong — check `utils/vertex.js` MODELS object |
 | `HTTP 400` — controlled generation not supported with Search | `responseMimeType` was added alongside `grounding:true` — the code already handles this, means you changed vertex.js |
 | `GCS_BUCKET not set` | `.env` is missing or not loaded — confirm `.env` exists at repo root |
-| `GOOGLE_SHEET_ID not set` | Add `GOOGLE_SHEET_ID=...` to `.env`, share sheet with `raymondf.gtm@gmail.com` |
+| `SHEETS_WEBHOOK_URL not set` | Add `SHEETS_WEBHOOK_URL=...` to `.env` — see Step 3 above |
 | `Empty Catch array` | Campaign message is too narrow — broaden the target or add more source channels |
 | All leads SHIPWRECKED | Funding signals too old — try targeting companies with more recent funding rounds |
 | `Could not parse model response as JSON` | Grounded call returned prose — this is auto-handled, but if it persists check Ahab's AHAB_SYSTEM prompt ends with the JSON format instruction |

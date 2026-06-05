@@ -33,12 +33,12 @@ Usage:
     --dry-run
 
 Corpus IDs:
-  Ahab:    4611686018427387904
-  Nemo:    NEMO_CORPUS_ID   (replace after spinning corpus)
-  Neptune: NEPTUNE_CORPUS_ID (replace after spinning corpus)
+  Ahab:    6536218395128365056
+  Nemo:    5352756855548411904
+  Neptune: 3877687240096219136
 
 Project: project-8bd530c5-c699-4b50-868
-Region:  us-east1
+Region:  us-central1
 
 Authentication: gcloud auth application-default login
 """
@@ -207,7 +207,7 @@ def main():
                         help='Entry type matching the output file')
     parser.add_argument('--project', default='project-8bd530c5-c699-4b50-868',
                         help='GCP project ID')
-    parser.add_argument('--location', default='us-east1',
+    parser.add_argument('--location', default='us-central1',
                         help='Region where the corpus lives')
     parser.add_argument('--dry-run', action='store_true',
                         help='Print what would be uploaded without writing to corpus')

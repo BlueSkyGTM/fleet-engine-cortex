@@ -67,7 +67,7 @@ Tools to expose:
 - `get_leads` — returns all finished leads
 - `get_lead_by_company` — returns single lead by company name
 - `push_to_sheet` — writes Neptune output to a Google Sheet
-- `push_to_clay` — formats and pushes to Clay table
+- `push_to_sheet — appends leads to Google Sheets (Apps Script webhook)
 
 Success gate: At least one downstream tool receiving Neptune output without manual file handling.
 
