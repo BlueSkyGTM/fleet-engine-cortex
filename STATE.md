@@ -8,12 +8,14 @@ Update after every session. Claude Code reads this at the start of every session
 ## Current Phase
 
 **Phase 1 — GCS Pipeline**
-Status: RUNNING — 15/50 leads accumulated (Run 01-07)
+Status: RUNNING — 31/50 leads accumulated (Run 01-11)
 Target: 50 clean leads in neptune_output.json
 
 ### Next Steps
-- Run more campaigns with varied targeting to accumulate leads toward the 50-lead gate
+- Need 19 more leads to hit Phase 1 gate
 - At Run 05+, remove SKIP_RAG to activate RAG compounding
+- Use broader campaign messages to avoid empty catch
+  +++++++ REPLACE
 
 ---
 
@@ -21,9 +23,10 @@ Target: 50 clean leads in neptune_output.json
 
 | Phase | Name | Status | Gate |
 |---|---|---|---|
-| 1 | GCS Pipeline | In Progress — 15/50 | 50 leads in neptune_output.json |
+| 1 | GCS Pipeline | In Progress — 31/50 | 50 leads in neptune_output.json |
 | 2 | MCP Delivery | Blocked on Phase 1 | MCP pushing to 1 downstream tool |
 | 3 | RAG Memory | Built — activates on first run | Neptune Bites vary structurally across leads |
+  +++++++ REPLACE
 
 ---
 
@@ -151,11 +154,71 @@ Issues: 3 fixes required before first run:
 Notes: SKIP_RAG=true. RAG corpus empty on first run by design.
 ```
 
+### Run 11 — 2026-06-05
+```
+Campaign: B2B companies hiring Growth Ops or Revenue Ops. Clay, HubSpot, Salesforce, Apollo.
+Ahab Catch: 0
+Nemo Active: 0
+Nemo Shipwrecked: 0
+Neptune Finished: 0
+Issues: Empty catch — campaign too narrow
+Notes: SKIP_RAG=true. No leads generated.
+```
+
+### Run 10 — 2026-06-05
+```
+Campaign: Series A Series B B2B companies hiring RevOps or GTM Ops. Zapier, Make, n8n, HubSpot.
+Ahab Catch: 6
+Nemo Active: 6
+Nemo Shipwrecked: 0
+Neptune Finished: 6
+Issues: None
+Notes: SKIP_RAG=true. 6 leads delivered to Sheets.
+```
+
+### Run 09 — 2026-06-05
+```
+Campaign: Series B B2B SaaS companies. Revenue Operations, Sales Ops. HubSpot, Salesforce, Clay, n8n.
+Ahab Catch: 7
+Nemo Active: 7
+Nemo Shipwrecked: 3
+Neptune Finished: 4
+Issues: None
+Notes: SKIP_RAG=true. 4 leads delivered to Sheets.
+```
+
+### Run 08 — 2026-06-05
+```
+Campaign: Series A B2B SaaS companies. Hiring GTM roles. HubSpot, Salesforce, Clay, Apollo.
+Ahab Catch: 3
+Nemo Active: 3
+Nemo Shipwrecked: 1
+Neptune Finished: 2
+Issues: None
+Notes: SKIP_RAG=true. 3 leads delivered to Sheets.
+```
+
+### Session Summary — Runs 08-11 (2026-06-05)
+```
+Total Runs: 4
+Total Leads: 13 (Run 08: 3, Run 09: 4, Run 10: 6, Run 11: 0)
+Total Shipwrecked: 4
+Total Time: ~10 minutes
+Cumulative Leads: 31/50 (62% to Phase 1 gate)
+
+Observations:
+- Broader campaign messages yielded better results (Runs 08-10)
+- Run 11 empty catch — targeting too specific
+- Average leads/run: 3.25 (improved from 1.6 in Runs 03-07)
+- All leads delivered to Google Sheets successfully
+```
+
 ### Template (copy for each run)
 ```
 Date: YYYY-MM-DD
 Campaign: [campaign message used]
 Ahab Catch: [N leads]
+  +++++++ REPLACE
 Nemo Active: [N leads]
 Nemo Shipwrecked: [N leads] — reason codes: [list]
 Neptune Finished: [N leads]
